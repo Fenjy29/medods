@@ -8,7 +8,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /out/taskservice ./cmd/api
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /taskservice ./cmd/api
 
 FROM alpine:3.21
 
@@ -16,8 +16,8 @@ WORKDIR /app
 
 RUN apk add --no-cache ca-certificates
 
-COPY --from=builder /out/taskservice /app/taskservice
+COPY --from=builder /taskservice ./taskservice
 
 EXPOSE 8080
 
-CMD ["/app/taskservice"]
+CMD ["./taskservice"]

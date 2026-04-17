@@ -27,11 +27,13 @@ func (h *TaskHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.usecase.Create(r.Context(), taskusecase.CreateInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
-	})
+	input, err := req.toCreateInput()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	created, err := h.usecase.Create(r.Context(), input)
 	if err != nil {
 		writeUsecaseError(w, err)
 		return
@@ -69,11 +71,13 @@ func (h *TaskHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.usecase.Update(r.Context(), id, taskusecase.UpdateInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
-	})
+	input, err := req.toUpdateInput()
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
+	updated, err := h.usecase.Update(r.Context(), id, input)
 	if err != nil {
 		writeUsecaseError(w, err)
 		return
@@ -98,7 +102,17 @@ func (h *TaskHandler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *TaskHandler) List(w http.ResponseWriter, r *http.Request) {
-	tasks, err := h.usecase.List(r.Context())
+	var input taskusecase.ListInput
+	if rawDate := r.URL.Query().Get("on_date"); rawDate != "" {
+		parsed, err := taskdomain.ParseDate(rawDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		input.OnDate = &parsed
+	}
+
+	tasks, err := h.usecase.List(r.Context(), input)
 	if err != nil {
 		writeUsecaseError(w, err)
 		return
@@ -110,6 +124,34 @@ func (h *TaskHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, response)
+}
+
+func (dto taskMutationDTO) toCreateInput() (taskusecase.CreateInput, error) {
+	recurrence, err := dto.Recurrence.toDomain()
+	if err != nil {
+		return taskusecase.CreateInput{}, err
+	}
+
+	return taskusecase.CreateInput{
+		Title:       dto.Title,
+		Description: dto.Description,
+		Status:      dto.Status,
+		Recurrence:  recurrence,
+	}, nil
+}
+
+func (dto taskMutationDTO) toUpdateInput() (taskusecase.UpdateInput, error) {
+	recurrence, err := dto.Recurrence.toDomain()
+	if err != nil {
+		return taskusecase.UpdateInput{}, err
+	}
+
+	return taskusecase.UpdateInput{
+		Title:       dto.Title,
+		Description: dto.Description,
+		Status:      dto.Status,
+		Recurrence:  recurrence,
+	}, nil
 }
 
 func getIDFromRequest(r *http.Request) (int64, error) {
